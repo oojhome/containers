@@ -1,6 +1,6 @@
 { pkgs }:
 pkgs.dockerTools.buildImage {
-  name = "ghcr.io/oojhome/hello";
+  name = "ghcr.io/oojhome/hello-public";
   tag = "latest";
   created = "1970-01-01T00:00:00Z";
 

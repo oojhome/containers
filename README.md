@@ -12,6 +12,4 @@ Nix definitions for `oojhome` OCI images. Images are built in GitHub Actions and
 nix build .#hello
 ```
 
-On pushes to `main`, `.github/workflows/build.yml` pushes `ghcr.io/oojhome/hello:sha-<short>` and prints the digest to pin in `k8s`.
-
-The GHCR package must be set to **public** once (GitHub → Packages → `hello` → Package settings → Change visibility), otherwise k3s nodes cannot pull the image.
+On pushes to `main`, `.github/workflows/build.yml` pushes `ghcr.io/oojhome/hello-public:sha-<short>` and prints the digest to pin in `k8s`. The package is public so k3s nodes can pull it without credentials.

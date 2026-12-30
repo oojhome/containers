@@ -35,6 +35,6 @@ jobs:
         run: |
           echo "$GITHUB_TOKEN" | nix run nixpkgs#skopeo -- login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           tag="sha-${GITHUB_SHA:0:7}"
-          nix run nixpkgs#skopeo -- copy --digestfile digest.txt docker-archive:result "docker://ghcr.io/oojhome/hello:${tag}"
+          nix run nixpkgs#skopeo -- copy --digestfile digest.txt docker-archive:result "docker://ghcr.io/oojhome/hello-public:${tag}"
           digest="$(cat digest.txt)"
-          echo "Pushed ghcr.io/oojhome/hello@${digest}"
+          echo "Pushed ghcr.io/oojhome/hello-public@${digest}"
