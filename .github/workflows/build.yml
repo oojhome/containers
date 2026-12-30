@@ -1,0 +1,40 @@
+name: Build images
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  hello:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Nix
+        uses: cachix/install-nix-action@v32.1.1
+        with:
+          extra_nix_config: |
+            experimental-features = nix-command flakes
+
+      - name: Build hello image
+        run: nix build .#hello -o result
+
+      - name: Push hello image
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$GITHUB_TOKEN" | nix run nixpkgs#skopeo -- login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          tag="sha-${GITHUB_SHA:0:7}"
+          nix run nixpkgs#skopeo -- copy --digestfile digest.txt docker-archive:result "docker://ghcr.io/oojhome/hello:${tag}"
+          digest="$(cat digest.txt)"
+          echo "Pushed ghcr.io/oojhome/hello@${digest}"
