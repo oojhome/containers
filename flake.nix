@@ -16,6 +16,10 @@
         default = hello;
       };
 
+      devShells.${system}.default = pkgs.mkShell {
+        packages = [ pkgs.skopeo ];
+      };
+
       formatter.${system} = pkgs.nixfmt-tree;
     };
 }
