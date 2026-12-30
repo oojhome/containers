@@ -13,3 +13,5 @@ nix build .#hello
 ```
 
 On pushes to `main`, `.github/workflows/build.yml` pushes `ghcr.io/oojhome/hello:sha-<short>` and prints the digest to pin in `k8s`.
+
+The GHCR package must be set to **public** once (GitHub → Packages → `hello` → Package settings → Change visibility), otherwise k3s nodes cannot pull the image.
