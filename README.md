@@ -4,7 +4,7 @@ Nix definitions for `oojhome` OCI images. Images are built in GitHub Actions and
 
 ## Images
 
-- `hello` — minimal Python HTTP server used to verify the image → GHCR → Flux pipeline.
+- `hello`: minimal Python HTTP server used to verify the image, GHCR, and Flux pipeline.
 
 ## Adding an image
 
