@@ -6,10 +6,20 @@ Nix definitions for `oojhome` OCI images. Images are built in GitHub Actions and
 
 - `hello` — minimal Python HTTP server used to verify the image → GHCR → Flux pipeline.
 
+## Adding an image
+
+Add `images/<name>.nix` returning a `dockerTools` image named `ghcr.io/oojhome/<name>-public`. The flake auto-discovers it as package `.<name>`, and CI builds and pushes it on `main` as:
+
+```text
+ghcr.io/oojhome/<name>-public:sha-<short-sha>
+```
+
+The workflow prints the digest in the job log and step summary. Pin that digest in the `oojhome/k8s` Deployment; the package must stay public so k3s can pull it without credentials.
+
 ## Local build
 
 ```sh
 nix build .#hello
 ```
 
-On pushes to `main`, `.github/workflows/build.yml` pushes `ghcr.io/oojhome/hello-public:sha-<short>` and prints the digest to pin in `k8s`. The package is public so k3s nodes can pull it without credentials.
+Run `nix develop` for `skopeo` and `shellcheck`.

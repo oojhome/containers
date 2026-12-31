@@ -8,16 +8,29 @@
     let
       system = "x86_64-linux";
       pkgs = nixpkgs.legacyPackages.${system};
-      hello = pkgs.callPackage ./images/hello.nix { };
+      inherit (pkgs) lib;
+
+      imageFiles = lib.filterAttrs (name: type: type == "regular" && lib.hasSuffix ".nix" name) (
+        builtins.readDir ./images
+      );
+
+      images = lib.mapAttrs' (
+        file: _:
+        lib.nameValuePair (lib.removeSuffix ".nix" file) (pkgs.callPackage (./images + "/${file}") { })
+      ) imageFiles;
+
+      packages = images // {
+        default = if images ? hello then images.hello else builtins.head (builtins.attrValues images);
+      };
     in
     {
-      packages.${system} = {
-        inherit hello;
-        default = hello;
-      };
+      packages.${system} = packages;
 
       devShells.${system}.default = pkgs.mkShell {
-        packages = [ pkgs.skopeo ];
+        packages = [
+          pkgs.shellcheck
+          pkgs.skopeo
+        ];
       };
 
       formatter.${system} = pkgs.nixfmt-tree;
