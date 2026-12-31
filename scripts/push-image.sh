@@ -15,6 +15,7 @@ trap 'rm -f "$digest_file"' EXIT
 
 echo "$GITHUB_TOKEN" | nix develop --command skopeo login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
 nix develop --command skopeo copy --digestfile "$digest_file" "docker-archive:result" "docker://${repository}:${tag}"
+nix develop --command skopeo copy "docker-archive:result" "docker://${repository}:latest"
 
 digest=$(cat "$digest_file")
 echo "Pushed ${repository}@${digest}"
