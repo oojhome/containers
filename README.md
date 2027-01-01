@@ -8,7 +8,7 @@ Nix definitions for `oojhome` OCI images. Images are built in GitHub Actions and
 
 ## Adding an image
 
-Add `images/<name>.nix` returning a `dockerTools` image named `ghcr.io/oojhome/<name>-public`. The flake auto-discovers it as package `.<name>`, and CI builds and pushes it on `main` as:
+Add `images/<name>.nix` taking `{ pkgs, imageName, imageRepository }` and returning a `dockerTools` image named `imageRepository`. The flake derives `imageRepository` as `ghcr.io/oojhome/<name>-public` from the filename, checks that the built image name matches it, and exposes the image as package `.<name>`. There is no default package. CI builds and pushes it on `main` as:
 
 ```text
 ghcr.io/oojhome/<name>-public:sha-<short-sha>
@@ -23,4 +23,20 @@ The workflow prints the digest in the job log and step summary. Pin `:latest@sha
 nix build .#hello
 ```
 
-Run `nix develop` for `skopeo` and `shellcheck`.
+## Validation
+
+```sh
+nix flake check
+nix run .#validate
+```
+
+`nix run .#validate` runs `shellcheck` on `scripts/*.sh` and then `nix flake check`. Run `nix develop` for a shell with `shellcheck` and `skopeo`.
+
+## Pushing
+
+```sh
+GITHUB_TOKEN=... GITHUB_ACTOR=... GITHUB_SHA=... \
+  nix run .#push-image -- <image> <tarball> <repository>
+```
+
+The repository is exposed as `nix eval --raw .#imageRepositories.x86_64-linux.<image>`. `push-image` pushes `:sha-<short>` and `:latest` in one copy, verifies the digest, removes temporary files, and writes the digest to `$GITHUB_STEP_SUMMARY` when set.
