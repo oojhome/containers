@@ -70,9 +70,17 @@
 
       validate = pkgs.writeShellApplication {
         name = "validate";
-        text = lib.replaceStrings [ "@repoRoot@" ] [ "${self.outPath}" ] (
-          builtins.readFile ./scripts/validate.sh
-        );
+        text = builtins.readFile ./scripts/validate.sh;
+      };
+
+      tests = pkgs.writeShellApplication {
+        name = "test";
+        runtimeInputs = [
+          pkgs.coreutils
+          pkgs.gnutar
+          pkgs.jq
+        ];
+        text = builtins.readFile ./scripts/test.sh;
       };
 
       checkShellcheck = pkgs.runCommand "check-shellcheck" { } ''
@@ -104,7 +112,12 @@
         validate = {
           type = "app";
           program = "${validate}/bin/validate";
-          meta.description = "Run flake checks from the flake source directory";
+          meta.description = "Run flake checks in a containers checkout";
+        };
+        test = {
+          type = "app";
+          program = "${tests}/bin/test";
+          meta.description = "Run validation and push-image guard tests";
         };
       };
 
