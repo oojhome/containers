@@ -10,6 +10,7 @@ on:
 permissions:
   contents: read
 
+# Serialize main pushes so the newest run publishes latest last.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -23,8 +24,8 @@ jobs:
       - name: Install Nix
         uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
 
-      - name: Validate flake
-        run: nix flake check
+      - name: Validate
+        run: nix run .#validate
 
   discover:
     runs-on: ubuntu-latest

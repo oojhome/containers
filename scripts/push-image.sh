@@ -14,6 +14,11 @@ if [ ! -f "$tarball" ]; then
 fi
 
 tag="sha-${GITHUB_SHA:0:7}"
+expected_repository="ghcr.io/oojhome/${image}-public"
+if [ "$repository" != "$expected_repository" ]; then
+  echo "error: repository ${repository} does not match expected ${expected_repository}" >&2
+  exit 1
+fi
 tmpdir=$(mktemp -d)
 trap 'rm -rf "$tmpdir"' EXIT
 auth_file="$tmpdir/auth.json"

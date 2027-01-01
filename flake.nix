@@ -34,8 +34,12 @@
           let
             expected = imageRepositories.${name};
             actual = image.imageName or "<missing>";
+            validName = builtins.match "[a-z0-9]+(-[a-z0-9]+)*" name != null;
           in
-          lib.optionals (actual != expected) [
+          lib.optionals (!validName) [
+            "images/${name}.nix: filename must use lowercase letters, digits, and hyphens"
+          ]
+          ++ lib.optionals (actual != expected) [
             "images/${name}.nix: expected image name \"${expected}\", got \"${actual}\""
           ]
         ) images
@@ -64,14 +68,13 @@
 
       validate = pkgs.writeShellApplication {
         name = "validate";
-        runtimeInputs = [ pkgs.shellcheck ];
         text = lib.replaceStrings [ "@repoRoot@" ] [ "${self.outPath}" ] (
           builtins.readFile ./scripts/validate.sh
         );
       };
 
       checkShellcheck = pkgs.runCommand "check-shellcheck" { } ''
-        ${validate}/bin/validate ${lib.escapeShellArgs scriptFiles} > $out
+        ${pkgs.shellcheck}/bin/shellcheck ${lib.escapeShellArgs scriptFiles} > $out
       '';
     in
     {
@@ -93,7 +96,7 @@
         validate = {
           type = "app";
           program = "${validate}/bin/validate";
-          meta.description = "Check scripts and flake outputs";
+          meta.description = "Run flake checks from the flake source directory";
         };
       };
 
