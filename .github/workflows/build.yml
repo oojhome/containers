@@ -65,7 +65,7 @@ jobs:
         id: build
         run: |
           tar=$(nix build ".#${IMAGE}" --no-link --print-out-paths)
-          repository=$(nix eval --raw ".#imageRepositories.x86_64-linux.${IMAGE}")
+          repository=$(nix eval --raw ".#packages.x86_64-linux.${IMAGE}.imageName")
           {
             echo "tar=$tar"
             echo "repository=$repository"
