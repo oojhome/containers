@@ -17,34 +17,41 @@ tag="sha-${GITHUB_SHA:0:7}"
 tmpdir=$(mktemp -d)
 trap 'rm -rf "$tmpdir"' EXIT
 auth_file="$tmpdir/auth.json"
-digest_file="$tmpdir/digest"
+sha_digest_file="$tmpdir/digest-sha"
+latest_digest_file="$tmpdir/digest-latest"
 
 printf '%s\n' "$GITHUB_TOKEN" | skopeo login ghcr.io -u "$GITHUB_ACTOR" --password-stdin --authfile "$auth_file"
-skopeo copy --authfile "$auth_file" --digestfile "$digest_file" --additional-tag "${repository}:latest" "docker-archive:${tarball}" "docker://${repository}:${tag}"
+skopeo copy --authfile "$auth_file" --digestfile "$sha_digest_file" "docker-archive:${tarball}" "docker://${repository}:${tag}"
+skopeo copy --authfile "$auth_file" --digestfile "$latest_digest_file" "docker-archive:${tarball}" "docker://${repository}:latest"
 
-digest=$(cat "$digest_file")
-if [ -z "$digest" ]; then
-  echo "error: no digest written for ${repository}" >&2
+sha_digest=$(cat "$sha_digest_file")
+latest_digest=$(cat "$latest_digest_file")
+if [ -z "$sha_digest" ] || [ -z "$latest_digest" ]; then
+  echo "error: missing digest for ${repository}" >&2
+  exit 1
+fi
+if [ "$sha_digest" != "$latest_digest" ]; then
+  echo "error: ${repository}:${tag} digest ${sha_digest} does not match :latest digest ${latest_digest}" >&2
   exit 1
 fi
 
 verify_tag() {
-  local ref=$1 actual
+  local ref=$1 expected=$2 actual
   actual="sha256:$(skopeo inspect --raw --authfile "$auth_file" "docker://${repository}:${ref}" | sha256sum | cut -d' ' -f1)"
-  if [ "$actual" != "$digest" ]; then
-    echo "error: ${repository}:${ref} digest ${actual} does not match ${digest}" >&2
+  if [ "$actual" != "$expected" ]; then
+    echo "error: ${repository}:${ref} digest ${actual} does not match ${expected}" >&2
     return 1
   fi
 }
 
-verify_tag "$tag"
-verify_tag latest
+verify_tag "$tag" "$sha_digest"
+verify_tag latest "$latest_digest"
 
-echo "Pushed ${repository}@${digest} (${tag}, latest)"
+echo "Pushed ${repository}@${sha_digest} (${tag}, latest)"
 
 {
   echo "### ${image}"
   echo '```'
-  echo "${repository}@${digest}"
+  echo "${repository}@${sha_digest}"
   echo '```'
 } >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
