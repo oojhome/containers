@@ -27,6 +27,9 @@ jobs:
       - name: Validate
         run: nix run .#validate
 
+      - name: Test guards
+        run: nix run .#test -- "$PWD"
+
   discover:
     runs-on: ubuntu-latest
     outputs:
