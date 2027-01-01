@@ -47,6 +47,15 @@
         else
           throw (lib.concatStringsSep "\n" imageNameErrors);
 
+      pushImage = pkgs.writeShellApplication {
+        name = "push-image";
+        runtimeInputs = [
+          pkgs.skopeo
+          pkgs.coreutils
+        ];
+        text = builtins.readFile ./scripts/push-image.sh;
+      };
+
       packages = images // {
         default = if images ? hello then images.hello else builtins.head (builtins.attrValues images);
       };
@@ -57,6 +66,11 @@
       imageRepositories.${system} = imageRepositories;
 
       checks.${system}.image-names = checkImageNames;
+
+      apps.${system}.push-image = {
+        type = "app";
+        program = "${pushImage}/bin/push-image";
+      };
 
       devShells.${system}.default = pkgs.mkShell {
         packages = [

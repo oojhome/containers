@@ -10,6 +10,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   discover:
     runs-on: ubuntu-latest
@@ -50,10 +54,21 @@ jobs:
             experimental-features = nix-command flakes
 
       - name: Build image
-        run: nix build ".#${IMAGE}" -o result
+        id: build
+        run: |
+          tar=$(nix build ".#${IMAGE}" --no-link --print-out-paths)
+          repository=$(nix eval --raw ".#imageRepositories.x86_64-linux.${IMAGE}")
+          {
+            echo "tar=$tar"
+            echo "repository=$repository"
+          } >> "$GITHUB_OUTPUT"
 
       - name: Push image
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: scripts/push-image.sh "$IMAGE"
+          GITHUB_ACTOR: ${{ github.actor }}
+          GITHUB_SHA: ${{ github.sha }}
+          TAR: ${{ steps.build.outputs.tar }}
+          REPOSITORY: ${{ steps.build.outputs.repository }}
+        run: nix run .#push-image -- "$IMAGE" "$TAR" "$REPOSITORY"
