@@ -55,13 +55,9 @@
         ];
         text = builtins.readFile ./scripts/push-image.sh;
       };
-
-      packages = images // {
-        default = if images ? hello then images.hello else builtins.head (builtins.attrValues images);
-      };
     in
     {
-      packages.${system} = packages;
+      packages.${system} = images;
 
       imageRepositories.${system} = imageRepositories;
 
