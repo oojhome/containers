@@ -14,10 +14,38 @@
         builtins.readDir ./images
       );
 
+      imageNames = map (lib.removeSuffix ".nix") (builtins.attrNames imageFiles);
+
+      imageRepositories = lib.genAttrs imageNames (name: "ghcr.io/oojhome/${name}-public");
+
       images = lib.mapAttrs' (
-        file: _:
-        lib.nameValuePair (lib.removeSuffix ".nix" file) (pkgs.callPackage (./images + "/${file}") { })
-      ) imageFiles;
+        name: repository:
+        lib.nameValuePair name (
+          pkgs.callPackage (./images + "/${name}.nix") {
+            imageName = name;
+            imageRepository = repository;
+          }
+        )
+      ) imageRepositories;
+
+      imageNameErrors = lib.concatLists (
+        lib.mapAttrsToList (
+          name: image:
+          let
+            expected = imageRepositories.${name};
+            actual = image.imageName or "<missing>";
+          in
+          lib.optionals (actual != expected) [
+            "images/${name}.nix: expected image name \"${expected}\", got \"${actual}\""
+          ]
+        ) images
+      );
+
+      checkImageNames =
+        if imageNameErrors == [ ] then
+          pkgs.writeText "check-image-names" "ok\n"
+        else
+          throw (lib.concatStringsSep "\n" imageNameErrors);
 
       packages = images // {
         default = if images ? hello then images.hello else builtins.head (builtins.attrValues images);
@@ -25,6 +53,10 @@
     in
     {
       packages.${system} = packages;
+
+      imageRepositories.${system} = imageRepositories;
+
+      checks.${system}.image-names = checkImageNames;
 
       devShells.${system}.default = pkgs.mkShell {
         packages = [

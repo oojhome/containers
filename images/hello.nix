@@ -1,11 +1,15 @@
-{ pkgs }:
+{
+  pkgs,
+  imageName,
+  imageRepository,
+}:
 pkgs.dockerTools.buildImage {
-  name = "ghcr.io/oojhome/hello-public";
+  name = imageRepository;
   tag = "latest";
   created = "1970-01-01T00:00:00Z";
 
   copyToRoot = pkgs.buildEnv {
-    name = "hello-root";
+    name = "${imageName}-root";
     paths = [ pkgs.python3 ];
     pathsToLink = [ "/bin" ];
   };
