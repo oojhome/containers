@@ -39,4 +39,4 @@ GITHUB_TOKEN=... GITHUB_ACTOR=... GITHUB_SHA=... \
   nix run .#push-image -- <image> <tarball> <repository>
 ```
 
-The repository is exposed as `nix eval --raw .#imageRepositories.x86_64-linux.<image>`. `push-image` pushes `:sha-<short>` and `:latest` in one copy, verifies the digest, removes temporary files, and writes the digest to `$GITHUB_STEP_SUMMARY` when set.
+The repository is exposed as `nix eval --raw .#imageRepositories.x86_64-linux.<image>`. `push-image` pushes `:sha-<short>` and `:latest`, verifies both tags resolve to the same digest, removes temporary files, and writes the digest to `$GITHUB_STEP_SUMMARY` when set.

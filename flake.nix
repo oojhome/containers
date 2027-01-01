@@ -65,7 +65,9 @@
       validate = pkgs.writeShellApplication {
         name = "validate";
         runtimeInputs = [ pkgs.shellcheck ];
-        text = builtins.readFile ./scripts/validate.sh;
+        text = lib.replaceStrings [ "@repoRoot@" ] [ "${self.outPath}" ] (
+          builtins.readFile ./scripts/validate.sh
+        );
       };
 
       checkShellcheck = pkgs.runCommand "check-shellcheck" { } ''
