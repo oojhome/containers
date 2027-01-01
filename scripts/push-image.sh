@@ -19,6 +19,20 @@ if [ "$repository" != "$expected_repository" ]; then
   echo "error: repository ${repository} does not match expected ${expected_repository}" >&2
   exit 1
 fi
+
+embedded_image=$(tar -xOzf "$tarball" manifest.json | jq -r '.[0].RepoTags[0] // empty')
+if [ -z "$embedded_image" ]; then
+  echo "error: no embedded image tag found in ${tarball}" >&2
+  exit 1
+fi
+case "$embedded_image" in
+  "${repository}:"*) ;;
+  *)
+    echo "error: tarball image ${embedded_image} does not match expected repository ${repository}" >&2
+    exit 1
+    ;;
+esac
+
 tmpdir=$(mktemp -d)
 trap 'rm -rf "$tmpdir"' EXIT
 auth_file="$tmpdir/auth.json"
@@ -57,6 +71,7 @@ echo "Pushed ${repository}@${sha_digest} (${tag}, latest)"
 {
   echo "### ${image}"
   echo '```'
-  echo "${repository}@${sha_digest}"
+  echo "${repository}:latest@${sha_digest}"
+  echo "${repository}:${tag}@${sha_digest}"
   echo '```'
 } >> "${GITHUB_STEP_SUMMARY:-/dev/null}"

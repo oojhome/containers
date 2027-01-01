@@ -37,7 +37,7 @@
             validName = builtins.match "[a-z0-9]+(-[a-z0-9]+)*" name != null;
           in
           lib.optionals (!validName) [
-            "images/${name}.nix: filename must use lowercase letters, digits, and hyphens"
+            "images/${name}.nix: filename stem \"${name}\" must match [a-z0-9]+(-[a-z0-9]+)* (lowercase letters and digits separated by single hyphens; no dots)"
           ]
           ++ lib.optionals (actual != expected) [
             "images/${name}.nix: expected image name \"${expected}\", got \"${actual}\""
@@ -62,6 +62,8 @@
         runtimeInputs = [
           pkgs.skopeo
           pkgs.coreutils
+          pkgs.gnutar
+          pkgs.jq
         ];
         text = builtins.readFile ./scripts/push-image.sh;
       };
@@ -76,14 +78,20 @@
       checkShellcheck = pkgs.runCommand "check-shellcheck" { } ''
         ${pkgs.shellcheck}/bin/shellcheck ${lib.escapeShellArgs scriptFiles} > $out
       '';
+
+      checkImages = pkgs.linkFarm "images" (
+        lib.mapAttrsToList (name: image: {
+          inherit name;
+          path = image;
+        }) images
+      );
     in
     {
       packages.${system} = images;
 
-      imageRepositories.${system} = imageRepositories;
-
       checks.${system} = {
         image-names = checkImageNames;
+        images = checkImages;
         shellcheck = checkShellcheck;
       };
 
