@@ -8,19 +8,32 @@ Nix definitions for `oojhome` OCI images. Images are built in GitHub Actions and
 
 ## Adding an image
 
-Add `images/<name>.nix` taking `{ pkgs, imageName, imageRepository }` and returning a `dockerTools` image named `imageRepository`. The flake derives `imageRepository` as `ghcr.io/oojhome/<name>-public` from the filename, checks that the built image name matches it, and exposes the image as package `.<name>`. There is no default package. CI builds and pushes it on `main` as:
+Add `images/<name>.nix`, where `<name>` uses lowercase letters, digits, and hyphens only. Every `images/*.nix` file is auto-discovered, built, and pushed on `main`; there is no allowlist. Each image file receives `{ pkgs, imageName, imageRepository }`:
+
+- `imageName` is the short filename stem, for example `hello`.
+- `imageRepository` is the full repository, derived as `ghcr.io/oojhome/<name>-public`.
+
+Use `imageRepository` as the `name` argument to `dockerTools.buildImage`. The flake validates that the built image name matches the filename (`checks.image-names`) and exposes the image as package `.<name>`. There is no default package. On pushes to `main`, CI builds and pushes:
 
 ```text
 ghcr.io/oojhome/<name>-public:sha-<short-sha>
 ghcr.io/oojhome/<name>-public:latest
 ```
 
-The workflow prints the digest in the job log and step summary. Pin `:latest@sha256:...` in the `oojhome/k8s` Deployment so Renovate can track new digests; the package must stay public so k3s can pull it without credentials.
+`<short-sha>` is the first 7 characters of the commit SHA. PRs build but do not push. The workflow prints the digest in the job log and step summary; pin `:latest@sha256:...` in the `oojhome/k8s` Deployment so Renovate can track new digests.
+
+GHCR creates new packages private by default, even when the repository name ends in `-public`; the suffix does not change visibility. After the first push, set the package visibility to public in GitHub (package settings -> Danger Zone -> Change visibility -> Public) so k3s can pull it without credentials.
 
 ## Local build
 
 ```sh
 nix build .#hello
+```
+
+This creates or updates the `./result` symlink to the image tarball. The tarball's embedded image tag is derived from the Nix output hash, not `latest`; tags are assigned by the push script and workflow. Use `--no-link --print-out-paths` to get a tarball path without relying on a stale `result` symlink:
+
+```sh
+tar=$(nix build .#hello --no-link --print-out-paths)
 ```
 
 ## Validation
@@ -30,13 +43,15 @@ nix flake check
 nix run .#validate
 ```
 
-`nix run .#validate` runs `shellcheck` on `scripts/*.sh` and then `nix flake check`. Run `nix develop` for a shell with `shellcheck` and `skopeo`.
+`nix flake check` runs the image name and shellcheck checks. `nix run .#validate` runs `nix flake check` from the flake source directory, so it works from any working directory (including `nix run /path/to/containers#validate`). Run `nix develop` for a shell with `shellcheck` and `skopeo`.
 
 ## Pushing
 
 ```sh
-GITHUB_TOKEN=... GITHUB_ACTOR=... GITHUB_SHA=... \
-  nix run .#push-image -- <image> <tarball> <repository>
+tar=$(nix build .#hello --no-link --print-out-paths)
+repository=$(nix eval --raw .#imageRepositories.x86_64-linux.hello)
+GITHUB_TOKEN=... GITHUB_ACTOR=... GITHUB_SHA=$(git rev-parse HEAD) \
+  nix run .#push-image -- hello "$tar" "$repository"
 ```
 
-The repository is exposed as `nix eval --raw .#imageRepositories.x86_64-linux.<image>`. `push-image` pushes `:sha-<short>` and `:latest`, verifies both tags resolve to the same digest, removes temporary files, and writes the digest to `$GITHUB_STEP_SUMMARY` when set.
+`GITHUB_TOKEN` needs `write:packages` (the workflow uses `GITHUB_TOKEN` with `packages: write`). `GITHUB_SHA` supplies the first 7 characters for the `sha-<short>` tag. The script validates that `<repository>` matches `ghcr.io/oojhome/<image>-public`, pushes `:sha-<short>` and `:latest`, verifies both tags resolve to the same digest, removes temporary files, and writes the digest to `$GITHUB_STEP_SUMMARY` when set.
