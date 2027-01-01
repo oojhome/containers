@@ -47,6 +47,12 @@
         else
           throw (lib.concatStringsSep "\n" imageNameErrors);
 
+      scriptFiles = lib.mapAttrsToList (name: _: ./scripts + "/${name}") (
+        lib.filterAttrs (name: type: type == "regular" && lib.hasSuffix ".sh" name) (
+          builtins.readDir ./scripts
+        )
+      );
+
       pushImage = pkgs.writeShellApplication {
         name = "push-image";
         runtimeInputs = [
@@ -55,17 +61,38 @@
         ];
         text = builtins.readFile ./scripts/push-image.sh;
       };
+
+      validate = pkgs.writeShellApplication {
+        name = "validate";
+        runtimeInputs = [ pkgs.shellcheck ];
+        text = builtins.readFile ./scripts/validate.sh;
+      };
+
+      checkShellcheck = pkgs.runCommand "check-shellcheck" { } ''
+        ${validate}/bin/validate ${lib.escapeShellArgs scriptFiles} > $out
+      '';
     in
     {
       packages.${system} = images;
 
       imageRepositories.${system} = imageRepositories;
 
-      checks.${system}.image-names = checkImageNames;
+      checks.${system} = {
+        image-names = checkImageNames;
+        shellcheck = checkShellcheck;
+      };
 
-      apps.${system}.push-image = {
-        type = "app";
-        program = "${pushImage}/bin/push-image";
+      apps.${system} = {
+        push-image = {
+          type = "app";
+          program = "${pushImage}/bin/push-image";
+          meta.description = "Push an image tarball to GHCR";
+        };
+        validate = {
+          type = "app";
+          program = "${validate}/bin/validate";
+          meta.description = "Check scripts and flake outputs";
+        };
       };
 
       devShells.${system}.default = pkgs.mkShell {

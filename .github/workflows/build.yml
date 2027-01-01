@@ -15,6 +15,17 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Install Nix
+        uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
+
+      - name: Validate flake
+        run: nix flake check
+
   discover:
     runs-on: ubuntu-latest
     outputs:
@@ -24,16 +35,15 @@ jobs:
 
       - name: Install Nix
         uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
-        with:
-          extra_nix_config: |
-            experimental-features = nix-command flakes
 
       - name: List images
         id: list
         run: scripts/list-images.sh
 
   build:
-    needs: discover
+    needs:
+      - discover
+      - validate
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -49,9 +59,6 @@ jobs:
 
       - name: Install Nix
         uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
-        with:
-          extra_nix_config: |
-            experimental-features = nix-command flakes
 
       - name: Build image
         id: build
